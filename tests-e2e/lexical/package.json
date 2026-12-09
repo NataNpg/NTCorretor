@@ -1,0 +1,1 @@
+{"name":"ntcorretor-e2e-lexical","private":true,"scripts":{"build":"esbuild app.js --bundle --outfile=bundle.js --log-level=error"},"dependencies":{"lexical":"*","@lexical/rich-text":"*","esbuild":"*"}}

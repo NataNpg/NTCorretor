@@ -81,7 +81,19 @@
   const isForm = (el) => el.tagName === 'TEXTAREA' || el.tagName === 'INPUT';
   const getText = (el) => (isForm(el) ? el.value : collect(el).text);
 
-  function replaceRange(el, offset, length, replacement) {
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  // Editores como o do WhatsApp (Lexical) só enxergam a nova seleção depois do evento
+  // selectionchange; aplicar antes disso joga o texto na posição antiga do cursor.
+  function selectionSettled() {
+    return new Promise((resolve) => {
+      const done = () => { document.removeEventListener('selectionchange', done); clearTimeout(t); tick().then(resolve); };
+      const t = setTimeout(done, 80);
+      document.addEventListener('selectionchange', done, { once: true });
+    });
+  }
+
+  async function replaceRange(el, offset, length, replacement) {
     el.focus();
     if (isForm(el)) {
       el.setSelectionRange(offset, offset + length);
@@ -112,6 +124,7 @@
     const sel = window.getSelection();
     sel.removeAllRanges();
     sel.addRange(range);
+    await selectionSettled();
     let ok = false;
     try { ok = document.execCommand('insertText', false, replacement); } catch (err) { ok = false; }
     if (!ok) {
@@ -119,6 +132,7 @@
       range.insertNode(document.createTextNode(replacement));
       el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: replacement }));
     }
+    await tick();
     return true;
   }
 
@@ -344,28 +358,46 @@
   }
 
   // ---------- ações ----------
-  function applyOne(m, index) {
+  const SITE_REFUSED = 'Este site não aceitou a correção automática. Use Ctrl+Z para desfazer e corrija à mão.';
+
+  async function applyOne(m, index) {
     if (!activeEl) return;
+    const el = activeEl;
     const rep = m.replacements[index];
-    if (!NT.canApply(getText(activeEl), m)) {
+    const before = getText(el);
+    if (!NT.canApply(before, m)) {
       lastText = null;
       runCheck(true);
       return;
     }
-    replaceRange(activeEl, m.offset, m.length, rep);
+    await replaceRange(el, m.offset, m.length, rep);
+    const expected = before.slice(0, m.offset) + rep + before.slice(m.offset + m.length);
+    if (getText(el) !== expected) {
+      matches = [];
+      lastText = null;
+      setState('error', SITE_REFUSED);
+      return;
+    }
     matches = NT.shiftMatches(matches, m, rep);
     setState(matches.length ? 'errors' : 'ok');
     schedule();
   }
 
-  function applyAll() {
+  async function applyAll() {
     if (!activeEl) return;
+    const el = activeEl;
     const sorted = matches.filter((m) => m.replacements.length).sort((a, b) => b.offset - a.offset);
+    let failed = false;
     for (const m of sorted) {
-      if (NT.canApply(getText(activeEl), m)) replaceRange(activeEl, m.offset, m.length, m.replacements[0]);
+      const before = getText(el);
+      if (!NT.canApply(before, m)) continue;
+      await replaceRange(el, m.offset, m.length, m.replacements[0]);
+      const expected = before.slice(0, m.offset) + m.replacements[0] + before.slice(m.offset + m.length);
+      if (getText(el) !== expected) { failed = true; break; }
     }
     matches = [];
     lastText = null;
+    if (failed) { setState('error', SITE_REFUSED); return; }
     setState('loading');
     schedule();
     runCheck(true);
@@ -402,7 +434,7 @@
     renderPanel();
   }
 
-  function useAiText() {
+  async function useAiText() {
     if (!activeEl || !aiState || !aiState.text) return;
     const cur = getText(activeEl);
     if (cur !== aiState.source) {
@@ -410,7 +442,9 @@
       renderPanel();
       return;
     }
-    replaceRange(activeEl, 0, cur.length, aiState.text);
+    const el = activeEl;
+    const wanted = aiState.text;
+    await replaceRange(el, 0, cur.length, wanted);
     closePanel();
     matches = [];
     lastText = null;
