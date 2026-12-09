@@ -16,7 +16,7 @@ window.__send = async (msg) => {
     const r = await fetch(url, init);
     return { matches: NT.mergeMatches(NT.parseLtResponse(await r.json(), msg.text), NT.localRules(msg.text)) };
   }
-  if (msg.type === 'ai') return { text: 'Texto revisado pela IA.' };
+  if (msg.type === 'ai') return { text: msg.text.replace('fui', 'foi') + '.' };
 };
 """
 SH = "document.getElementById('ntcorretor-host').shadowRoot"
@@ -50,18 +50,24 @@ async def main():
         items = await page.evaluate(f"{SH}.querySelectorAll('.item').length")
         check('painel lista 3 sugestões', items==3, items)
         await page.screenshot(path='shot_panel.png')
-        await page.get_by_role('button', name='Corrigir tudo').click()
+        await page.get_by_role('button', name='Corrigir tudo', exact=True).click()
         await page.wait_for_timeout(600)
         v = await page.input_value('#ta')
         check('Corrigir tudo no textarea', v=='Eu fui à casa a nível de com certeza', repr(v))
-        # IA
-        await page.get_by_role('button', name='Melhorar com IA').click()
-        await page.wait_for_timeout(500)
-        box = await page.evaluate(f"{SH}.querySelector('.aibox')?.textContent")
-        check('IA mostra o texto revisado sem aplicar', box=='Texto revisado pela IA.' and 'Eu fui' in await page.input_value('#ta'), box)
-        await page.get_by_role('button', name='Usar este texto').click()
-        await page.wait_for_timeout(400)
-        check('Usar este texto substitui o campo', await page.input_value('#ta')=='Texto revisado pela IA.')
+        # IA: cada mudança vira uma sugestão
+        await page.get_by_role('button', name='Corrigir tudo com IA').click()
+        await page.wait_for_timeout(600)
+        its = await page.evaluate(f"[...{SH}.querySelectorAll('.item .row .primary')].map(b=>b.textContent)")
+        check('IA mostra 2 sugestões (foi e ponto final)', its==['foi','certeza.'], its)
+        check('IA não altera o campo sozinha', 'Eu fui' in await page.input_value('#ta'))
+        await page.get_by_role('button', name='foi', exact=True).click()
+        await page.wait_for_timeout(2500)
+        v = await page.input_value('#ta')
+        left = await page.evaluate(f"[...{SH}.querySelectorAll('.item .row .primary')].map(b=>b.textContent)")
+        check('aplicar uma sugestão da IA mantém as outras', v.startswith('Eu foi') and left==['certeza.'], repr((v,left)))
+        await page.get_by_role('button', name='certeza.', exact=True).click()
+        await page.wait_for_timeout(600)
+        check('aplicar todas reproduz o texto da IA', await page.input_value('#ta')=='Eu foi à casa a nível de com certeza.', await page.input_value('#ta'))
         await page.keyboard.press('Escape')
         # input com microfone
         await page.click('#inp'); await page.keyboard.type('conserteza total', delay=5)
@@ -88,9 +94,9 @@ async def main():
         # clique sintético da página não dispara a IA
         await page.click('#ta'); await page.fill('#ta','Eu fui na casa'); await page.wait_for_timeout(2500)
         await page.locator('.badge').click(); await page.wait_for_timeout(300)
-        await page.evaluate(f"[...{SH}.querySelectorAll('button')].find(b=>b.textContent.includes('Melhorar com IA')).click()")
+        await page.evaluate(f"[...{SH}.querySelectorAll('button')].find(b=>b.textContent.includes('Corrigir tudo com IA')).click()")
         await page.wait_for_timeout(500)
-        has = await page.evaluate(f"!!{SH}.querySelector('.aibox') || {SH}.textContent.includes('Melhorando')")
+        has = await page.evaluate(f"!!{SH}.querySelector('.aibox') || {SH}.textContent.includes('revisando')")
         check('clique sintético da página não dispara a IA', not has)
         await page.keyboard.press('Escape')
         # campo com nome suspeito é ignorado

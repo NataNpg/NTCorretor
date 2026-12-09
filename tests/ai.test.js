@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const NT = require('../lib/ai.js');
+const NT = Object.assign({}, require('../lib/ai.js'), require('../lib/text.js'));
 
 const A = { aiProvider: 'anthropic', aiKey: 'k', aiModel: 'claude-x', aiEndpoint: '' };
 const O = { aiProvider: 'openai', aiKey: 'k', aiModel: 'gpt-x', aiEndpoint: 'https://api.openai.com/v1/' };
@@ -17,9 +17,9 @@ test('compatível com OpenAI termina em /chat/completions sem barra dupla', () =
   assert.strictEqual(url, 'https://api.openai.com/v1/chat/completions');
   assert.strictEqual(init.headers.Authorization, 'Bearer k');
 });
-test('o prompt manda devolver só o texto revisado', () => {
+test('o prompt manda devolver só o texto corrigido', () => {
   const body = JSON.parse(NT.buildAiRequest(O, 'oi').init.body);
-  assert.match(JSON.stringify(body), /apenas o texto revisado/i);
+  assert.match(JSON.stringify(body), /apenas o texto corrigido/i);
 });
 test('parseAiResponse (anthropic) limpa cerca de código e aspas', () => {
   const r = (t) => NT.parseAiResponse('anthropic', { content: [{ type: 'text', text: t }] });
@@ -44,4 +44,39 @@ test('aiTruncated detecta corte por limite de tokens nos dois provedores', () =>
   assert.strictEqual(NT.aiTruncated('anthropic', { stop_reason: 'end_turn' }), false);
   assert.strictEqual(NT.aiTruncated('openai', { choices: [{ finish_reason: 'length' }] }), true);
   assert.strictEqual(NT.aiTruncated('openai', { choices: [{ finish_reason: 'stop' }] }), false);
+});
+
+test('diffMatches separa cada correção da IA em sugestões individuais', () => {
+  const a = 'cassa da arvore de madera';
+  const b = 'casa da árvore de madeira';
+  const ms = NT.diffMatches(a, b);
+  assert.deepStrictEqual(ms.map((m) => [m.original, m.replacements[0]]), [['cassa', 'casa'], ['arvore', 'árvore'], ['madera', 'madeira']]);
+  assert.ok(ms.every((m) => a.slice(m.offset, m.offset + m.length) === m.original));
+  assert.strictEqual(ms[0].ruleId, 'NT_IA');
+});
+test('diffMatches: vírgula inserida vira troca da palavra anterior, nunca sugestão vazia', () => {
+  const a = 'Oi tudo bem mas nao';
+  const b = 'Oi, tudo bem, mas não';
+  const ms = NT.diffMatches(a, b);
+  assert.ok(ms.every((m) => m.length > 0));
+  assert.strictEqual(NT.applyAllText(a, ms), b);
+});
+test('diffMatches: aplicar todas reproduz o texto da IA (inserção, remoção, ponto final)', () => {
+  for (const [a, b] of [
+    ['Eu eu vou ao mercado', 'Eu vou ao mercado.'],
+    ['vou muito', 'vou, muito bem'],
+    ['Olá\nvocê pode ajudar', 'Olá!\nVocê pode ajudar?'],
+    ['igual', 'igual']
+  ]) {
+    assert.strictEqual(NT.applyAllText(a, NT.diffMatches(a, b)), b, a + ' → ' + b);
+  }
+});
+test('diffMatches: textos iguais não geram sugestões; textos enormes devolvem null', () => {
+  assert.deepStrictEqual(NT.diffMatches('tudo certo', 'tudo certo'), []);
+  assert.strictEqual(NT.diffMatches('a '.repeat(3000), 'b '.repeat(3000)), null);
+});
+test('prompt da IA pede correção completa e proíbe reescrever', () => {
+  const { init } = NT.buildAiRequest({ aiProvider: 'openai', aiEndpoint: 'https://x/v1', aiKey: 'k', aiModel: 'm' }, 'oi');
+  const sys = JSON.parse(init.body).messages[0].content;
+  for (const w of [/v[ií]rgula/i, /ponto final/i, /interrogação/i, /exclamação/i, /não reescreva/i]) assert.match(sys, w);
 });

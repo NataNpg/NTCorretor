@@ -25,7 +25,7 @@ async def run(mode):
         if mode=='one':
             await page.locator('.item button.primary').first.click()
         else:
-            await page.get_by_role('button', name='Corrigir tudo').click()
+            await page.get_by_role('button', name='Corrigir tudo', exact=True).click()
         await page.wait_for_timeout(1500)
         print('depois:', repr(await page.inner_text('#ed')))
         print('estado:', await page.evaluate("JSON.stringify(window.__editor.getEditorState().toJSON().root.children.map(c=>c.children.map(t=>t.text||t.type)))"))

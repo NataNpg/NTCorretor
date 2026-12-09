@@ -77,3 +77,19 @@ test('check junta as regras locais: pergunta sem ? aparece mesmo se o LanguageTo
   assert.strictEqual(r.matches.length, 1);
   assert.strictEqual(r.matches[0].ruleId, 'NT_PERGUNTA');
 });
+
+test('erro 404 da IA mostra a mensagem real do provedor (formato Gemini em lista)', async () => {
+  localExtra = { aiKey: 'k', aiModel: 'modelo-inexistente', aiProvider: 'openai', aiEndpoint: 'https://x.test/v1' };
+  nextResponse = () => ({ ok: false, status: 404, text: async () => JSON.stringify([{ error: { code: 404, message: 'models/modelo-inexistente is not found' } }]) });
+  const r = await send({ type: 'ai', text: 'oi' });
+  localExtra = {};
+  assert.match(r.error, /404/);
+  assert.match(r.error, /modelo-inexistente is not found/);
+});
+test('erro da IA com corpo ilegível ainda devolve o número do erro', async () => {
+  localExtra = { aiKey: 'k', aiModel: 'm', aiProvider: 'anthropic' };
+  nextResponse = () => ({ ok: false, status: 401, text: async () => '<html>nao json</html>' });
+  const r = await send({ type: 'ai', text: 'oi' });
+  localExtra = {};
+  assert.match(r.error, /401/);
+});

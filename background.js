@@ -30,7 +30,7 @@ function enqueue(job) {
 
 async function check(text) {
   const s = await NT.loadSettings();
-  const key = s.language + '|' + s.serverUrl + '|' + text.slice(0, 20000);
+  const key = s.language + '|' + s.serverUrl + '|' + s.picky + '|' + text.slice(0, 20000);
   if (cache.has(key)) return { matches: cache.get(key) };
   return enqueue(async () => {
     const wait = lastCall + MIN_GAP_MS - Date.now();
@@ -40,7 +40,7 @@ async function check(text) {
     const res = await safeFetch(url, init);
     if (!res.ok) throw new Error(NT.ltErrorMessage(res.status));
     const checked = text.slice(0, 20000);
-    const matches = NT.mergeMatches(NT.parseLtResponse(await res.json(), checked), NT.localRules(checked));
+    const matches = NT.mergeMatches(NT.parseLtResponse(await res.json(), checked), NT.localRules(checked, { punct: s.picky }));
     cache.set(key, matches);
     if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
     return { matches };
@@ -52,7 +52,11 @@ async function improveWithAi(text) {
   if (!NT.hasAi(s)) return { error: 'Configure a chave de IA nas opções.' };
   const { url, init } = NT.buildAiRequest(s, text);
   const res = await safeFetch(url, init);
-  if (!res.ok) return { error: 'A IA respondeu com erro ' + res.status + '. Confira chave, modelo e endereço nas opções.' };
+  if (!res.ok) {
+    let detail = '';
+    try { detail = NT.aiErrorDetail(await res.text()); } catch (e) { /* corpo ilegível */ }
+    return { error: 'A IA respondeu com erro ' + res.status + (detail ? ': ' + detail : '') + '. Confira chave, modelo e endereço nas opções.' };
+  }
   const json = await res.json();
   if (NT.aiTruncated(s.aiProvider, json)) return { error: 'O texto é longo demais para a IA devolver inteiro. Tente com um trecho menor.' };
   const out = NT.parseAiResponse(s.aiProvider, json);

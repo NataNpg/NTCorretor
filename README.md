@@ -1,6 +1,6 @@
 # NTCorretor
 
-Corretor de português gratuito para Chrome, Brave e Edge. Aparece como um selo verde (robô) dentro das caixas de texto dos sites e mostra sugestões de ortografia, concordância, crase e pontuação. Com uma chave de IA opcional, o botão "Melhorar com IA" reescreve o texto quando você pedir.
+Corretor de português gratuito para Chrome, Brave e Edge. Aparece como um selo verde (robô) dentro das caixas de texto dos sites e mostra sugestões de ortografia, concordância, crase e pontuação. Com uma chave de IA opcional, o botão "Corrigir tudo com IA" faz a revisão completa (vírgula, ponto, ! e ?, concordância, palavras trocadas) quando você pedir, mostrando cada mudança como sugestão.
 
 ## Como instalar (sem programar)
 
@@ -25,7 +25,7 @@ Para atualizar no futuro, substitua os arquivos da pasta e clique no botão de r
 
 - Pelo LanguageTool: ortografia, concordância, crase, pontuação e, no modo "Revisão rigorosa" (ligado por padrão), estilo e clareza.
 - Pelas regras próprias do NTCorretor: pergunta sem "?" (ex.: "Posso ajudar em algo mais"), espaço antes ou faltando depois da pontuação, espaços duplos e palavra repetida.
-- Para reescrever frases com mais fluidez, use "Melhorar com IA" (precisa da sua chave).
+- Para reescrever frases com mais fluidez, use "Corrigir tudo com IA" (precisa da sua chave).
 
 ## Opções (clique com o botão direito no ícone → Opções)
 
@@ -36,7 +36,7 @@ Para atualizar no futuro, substitua os arquivos da pasta e clique no botão de r
 ## Privacidade
 
 - O texto que você digita vai ao servidor do LanguageTool (`api.languagetool.org`) ou ao servidor que você configurar.
-- A IA só recebe texto quando você clica em "Melhorar com IA".
+- A IA só recebe texto quando você clica em "Corrigir tudo com IA".
 - A chave de IA fica só neste navegador; quem usar o seu perfil do navegador consegue vê-la.
 - Campos de senha e campos com nomes como senha, cpf, cartão, token ou código nunca são lidos.
 

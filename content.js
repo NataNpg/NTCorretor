@@ -21,6 +21,7 @@
   let timer = null;
   let reqId = 0;
   let lastText = null;
+  let aiMode = false; // as sugestões atuais vieram da IA: não refazer a checagem a cada correção aplicada
   let placeQueued = false;
 
   NT.loadSettings().then((s) => { settings = s; });
@@ -286,11 +287,12 @@
     ai.append(h('button', {
       class: 'primary',
       disabled: !hasAi || Boolean(aiState && aiState.loading),
-      title: hasAi ? 'Envia o texto do campo para a sua IA' : 'Configure a chave de IA nas opções',
+      title: hasAi ? 'Envia o texto do campo para a sua IA e mostra cada correção como sugestão' : 'Configure a chave de IA nas opções',
       onclick: improveWithAi
-    }, '✨ Melhorar com IA'));
+    }, '✨ Corrigir tudo com IA'));
     if (!hasAi) ai.append(h('div', { class: 'msg' }, 'Configure a chave de IA nas opções do NTCorretor.'));
-    if (aiState && aiState.loading) ai.append(h('div', { class: 'msg' }, 'Melhorando…'));
+    if (aiState && aiState.loading) ai.append(h('div', { class: 'msg' }, 'A IA está revisando…'));
+    if (aiState && aiState.info) ai.append(h('div', { class: 'msg' }, aiState.info));
     if (aiState && aiState.error) ai.append(h('div', { class: 'msg' }, aiState.error));
     if (aiState && aiState.text) {
       ai.append(h('div', { class: 'aibox' }, aiState.text));
@@ -338,6 +340,7 @@
     }
     if (!force && text === lastText) return;
     lastText = text;
+    aiMode = false;
     const id = ++reqId;
     setState('loading');
     let res;
@@ -380,7 +383,7 @@
     }
     matches = NT.shiftMatches(matches, m, rep);
     setState(matches.length ? 'errors' : 'ok');
-    schedule();
+    if (aiMode) lastText = getText(el); else schedule();
   }
 
   async function applyAll() {
@@ -430,15 +433,34 @@
       res = { error: 'A extensão foi atualizada. Recarregue a página.' };
     }
     if (el !== activeEl) return;
-    aiState = res && res.text ? { text: res.text, source: text } : { error: (res && res.error) || 'Sem resposta da IA.' };
-    renderPanel();
+    if (!res || !res.text) {
+      aiState = { error: (res && res.error) || 'Sem resposta da IA.' };
+      renderPanel();
+      return;
+    }
+    if (getText(el) !== text) {
+      aiState = { error: 'O texto mudou durante o pedido. Clique em "Corrigir tudo com IA" de novo.' };
+      renderPanel();
+      return;
+    }
+    const diff = NT.diffMatches(text, res.text);
+    if (diff === null) { // texto grande demais para comparar: mostra o texto inteiro
+      aiState = { text: res.text, source: text };
+      renderPanel();
+      return;
+    }
+    aiMode = true;
+    lastText = text;
+    matches = NT.filterMatches(diff, dict, ignored);
+    aiState = matches.length ? null : { info: 'A IA não encontrou nada para corrigir. ✓' };
+    setState(matches.length ? 'errors' : 'ok');
   }
 
   async function useAiText() {
     if (!activeEl || !aiState || !aiState.text) return;
     const cur = getText(activeEl);
     if (cur !== aiState.source) {
-      aiState = { error: 'O texto mudou desde o pedido. Clique em "Melhorar com IA" de novo.' };
+      aiState = { error: 'O texto mudou desde o pedido. Clique em "Corrigir tudo com IA" de novo.' };
       renderPanel();
       return;
     }
@@ -458,6 +480,7 @@
     activeEl = el;
     matches = [];
     lastText = null;
+    aiMode = false;
     aiState = null;
     reqId++;
     if (!host.isConnected) document.documentElement.appendChild(host);
