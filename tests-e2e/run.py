@@ -1,0 +1,92 @@
+import asyncio, subprocess, sys, time, http.server, threading, functools
+from playwright.async_api import async_playwright
+EXT='/home/claude/ntcorretor'
+STUB = """
+window.chrome = { storage: {
+  sync: { get: async d => Object.assign({}, d, {serverUrl:'http://127.0.0.1:8010'}) },
+  local: { get: async d => Object.assign({}, d, {aiKey:'k', aiModel:'m'}), set: async () => {} },
+  onChanged: { addListener(){} } },
+  runtime: { sendMessage: async m => window.__send(m) } };
+"""
+SEND = """
+window.__send = async (msg) => {
+  if (msg.type === 'check') {
+    const s = await NT.loadSettings();
+    const {url, init} = NT.buildLtRequest(s, msg.text);
+    const r = await fetch(url, init);
+    return { matches: NT.parseLtResponse(await r.json(), msg.text) };
+  }
+  if (msg.type === 'ai') return { text: 'Texto revisado pela IA.' };
+};
+"""
+SH = "document.getElementById('ntcorretor-host').shadowRoot"
+async def main():
+    srv = subprocess.Popen([sys.executable,'mock_lt.py'])
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory='/home/claude/ntcorretor/tests-e2e')
+    web = http.server.ThreadingHTTPServer(('127.0.0.1',8011), handler)
+    threading.Thread(target=web.serve_forever, daemon=True).start()
+    time.sleep(1)
+    results=[]
+    def check(name, ok, extra=''):
+        results.append((name, ok)); print(('PASS ' if ok else 'FAIL ')+name, extra, flush=True)
+    async with async_playwright() as p:
+        br = await p.chromium.launch(executable_path='/usr/bin/google-chrome', headless=True, args=['--no-sandbox'])
+        page = await br.new_page(viewport={'width':900,'height':700}); page.set_default_timeout(6000)
+        msgs=[]; page.on('console', lambda m: msgs.append(m.text)); page.on('pageerror', lambda e: msgs.append('PAGEERROR '+str(e)))
+        await page.add_init_script(STUB)
+        await page.goto('http://127.0.0.1:8011/page.html')
+        for f in ['lib/settings.js','lib/lt.js','lib/text.js','lib/ai.js']:
+            await page.add_script_tag(path=f'{EXT}/{f}')
+        await page.add_script_tag(content=SEND)
+        await page.add_script_tag(path=f'{EXT}/content.js')
+        await page.wait_for_timeout(300)
+        dot = f"{SH}.querySelector('.dot').className"
+        await page.click('#ta'); await page.keyboard.type('Eu fui na casa a nivel de conserteza', delay=5)
+        await page.wait_for_timeout(2500)
+        d = await page.evaluate(dot); check('textarea: bolinha vermelha com erros', d=='dot errors', d)
+        await page.screenshot(path='shot_badge.png')
+        await page.evaluate(f"{SH}.querySelector('.badge').click()")
+        await page.wait_for_timeout(300)
+        items = await page.evaluate(f"{SH}.querySelectorAll('.item').length")
+        check('painel lista 3 sugestões', items==3, items)
+        await page.screenshot(path='shot_panel.png')
+        await page.evaluate(f"[...{SH}.querySelectorAll('button')].find(b=>b.textContent==='Corrigir tudo').click()")
+        await page.wait_for_timeout(600)
+        v = await page.input_value('#ta')
+        check('Corrigir tudo no textarea', v=='Eu fui à casa a nível de com certeza', repr(v))
+        # IA
+        await page.evaluate(f"[...{SH}.querySelectorAll('button')].find(b=>b.textContent.includes('Melhorar com IA')).click()")
+        await page.wait_for_timeout(500)
+        box = await page.evaluate(f"{SH}.querySelector('.aibox')?.textContent")
+        check('IA mostra o texto revisado sem aplicar', box=='Texto revisado pela IA.' and 'Eu fui' in await page.input_value('#ta'), box)
+        await page.evaluate(f"[...{SH}.querySelectorAll('button')].find(b=>b.textContent==='Usar este texto').click()")
+        await page.wait_for_timeout(400)
+        check('Usar este texto substitui o campo', await page.input_value('#ta')=='Texto revisado pela IA.')
+        await page.keyboard.press('Escape')
+        # input com microfone
+        await page.click('#inp'); await page.keyboard.type('conserteza total', delay=5)
+        await page.wait_for_timeout(2500)
+        pos = await page.evaluate(f"(()=>{{const b={SH}.querySelector('.badge').getBoundingClientRect();const m=document.getElementById('mic').getBoundingClientRect();return [b.right<=m.left+1 || b.left>=m.right-1, Math.round(b.left), Math.round(m.left), getComputedStyle({SH}.querySelector('.badge')).display]}})()")
+        check('input: selo não cobre o botão do microfone', pos[0] and pos[3]=='flex', pos)
+        await page.screenshot(path='shot_input.png')
+        await page.keyboard.press('Escape')
+        # contenteditable
+        await page.click('#ce'); await page.keyboard.type('Isso é a nivel mundial', delay=5)
+        await page.wait_for_timeout(2500)
+        await page.evaluate(f"{SH}.querySelector('.badge').click()")
+        await page.wait_for_timeout(300)
+        await page.evaluate(f"{SH}.querySelectorAll('.item button.primary')[0].click()")
+        await page.wait_for_timeout(500)
+        t = await page.inner_text('#ce'); check('contenteditable: aplicar sugestão', 'nível' in t and 'nivel' not in t, repr(t))
+        await page.screenshot(path='shot_ce.png')
+        await page.keyboard.press('Escape')
+        # senha ignorada
+        await page.evaluate("document.body.insertAdjacentHTML('beforeend','<input id=pw type=password>')")
+        await page.click('#pw'); await page.keyboard.type('conserteza', delay=5); await page.wait_for_timeout(2000)
+        disp = await page.evaluate(f"getComputedStyle({SH}.querySelector('.badge')).display")
+        check('campo de senha: selo escondido', disp=='none', disp)
+        print('erros de console:', [m for m in msgs if 'PAGEERROR' in m or 'rror' in m][:5])
+        await br.close()
+    srv.kill(); web.shutdown()
+    print('RESULT', sum(1 for _,o in results if o), '/', len(results))
+asyncio.run(main())
