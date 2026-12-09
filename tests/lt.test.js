@@ -38,3 +38,12 @@ test('parseLtResponse limita a 5 sugestões', () => {
 test('ltErrorMessage(429) avisa do limite', () => {
   assert.match(NT.ltErrorMessage(429), /Limite/);
 });
+
+test('buildLtRequest com picky pede revisão rigorosa', () => {
+  const p = new URLSearchParams(NT.buildLtRequest({ ...S, picky: true }, 'oi').init.body);
+  assert.strictEqual(p.get('level'), 'picky');
+});
+test('buildLtRequest sem picky não envia level', () => {
+  const p = new URLSearchParams(NT.buildLtRequest({ ...S, picky: false }, 'oi').init.body);
+  assert.strictEqual(p.get('level'), null);
+});

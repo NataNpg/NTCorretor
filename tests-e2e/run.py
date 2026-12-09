@@ -14,7 +14,7 @@ window.__send = async (msg) => {
     const s = await NT.loadSettings();
     const {url, init} = NT.buildLtRequest(s, msg.text);
     const r = await fetch(url, init);
-    return { matches: NT.parseLtResponse(await r.json(), msg.text) };
+    return { matches: NT.mergeMatches(NT.parseLtResponse(await r.json(), msg.text), NT.localRules(msg.text)) };
   }
   if (msg.type === 'ai') return { text: 'Texto revisado pela IA.' };
 };
@@ -35,7 +35,7 @@ async def main():
         msgs=[]; page.on('console', lambda m: msgs.append(m.text)); page.on('pageerror', lambda e: msgs.append('PAGEERROR '+str(e)))
         await page.add_init_script(STUB)
         await page.goto('http://127.0.0.1:8011/page.html')
-        for f in ['lib/settings.js','lib/lt.js','lib/text.js','lib/ai.js']:
+        for f in ['lib/settings.js','lib/lt.js','lib/text.js','lib/rules.js','lib/ai.js']:
             await page.add_script_tag(path=f'{EXT}/{f}')
         await page.add_script_tag(content=SEND)
         await page.add_script_tag(path=f'{EXT}/content.js')
@@ -98,6 +98,14 @@ async def main():
         await page.click('#cp'); await page.keyboard.type('conserteza', delay=5); await page.wait_for_timeout(2000)
         disp = await page.evaluate(f"getComputedStyle({SH}.querySelector('.badge')).display")
         check('campo com nome cpf: selo escondido', disp=='none', disp)
+        # pergunta sem "?" (pedido do usuário)
+        await page.click('#inp'); await page.keyboard.press('Control+A'); await page.keyboard.type('Posso ajudar em algo mais', delay=5)
+        await page.wait_for_timeout(2500)
+        d = await page.evaluate(dot); check('pergunta sem ?: selo mostra erro', d=='dot errors', d)
+        await page.locator('.badge').click(); await page.wait_for_timeout(300)
+        await page.locator('.item button.primary').first.click(); await page.wait_for_timeout(500)
+        check('pergunta sem ?: aplica o ?', await page.input_value('#inp')=='Posso ajudar em algo mais?', await page.input_value('#inp'))
+        await page.keyboard.press('Escape')
         print('erros de console:', [m for m in msgs if 'PAGEERROR' in m or 'rror' in m][:5])
         await br.close()
     srv.kill(); web.shutdown()

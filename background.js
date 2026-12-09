@@ -1,4 +1,4 @@
-importScripts('lib/settings.js', 'lib/lt.js', 'lib/ai.js');
+importScripts('lib/settings.js', 'lib/text.js', 'lib/lt.js', 'lib/rules.js', 'lib/ai.js');
 
 const MIN_GAP_MS = 3000;
 const CACHE_MAX = 50;
@@ -39,7 +39,8 @@ async function check(text) {
     const { url, init } = NT.buildLtRequest(s, text);
     const res = await safeFetch(url, init);
     if (!res.ok) throw new Error(NT.ltErrorMessage(res.status));
-    const matches = NT.parseLtResponse(await res.json(), text.slice(0, 20000));
+    const checked = text.slice(0, 20000);
+    const matches = NT.mergeMatches(NT.parseLtResponse(await res.json(), checked), NT.localRules(checked));
     cache.set(key, matches);
     if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
     return { matches };

@@ -12,7 +12,7 @@ window.chrome = { storage: { sync: mk('sync'), local: mk('local'), onChanged:{ad
 SEND = """
 window.__send = async (msg) => {
   if (msg.type === 'check') { const s = await NT.loadSettings(); const {url, init} = NT.buildLtRequest(s, msg.text);
-    const r = await fetch(url, init); return { matches: NT.parseLtResponse(await r.json(), msg.text) }; }
+    const r = await fetch(url, init); return { matches: NT.mergeMatches(NT.parseLtResponse(await r.json(), msg.text), NT.localRules(msg.text)) }; }
   if (msg.type === 'ai') return { text: 'Texto revisado pela IA.' };
 };
 """
@@ -28,7 +28,7 @@ async def main():
         errs=[]; page.on('pageerror', lambda e: errs.append(str(e)))
         await page.add_init_script(STUB)
         await page.goto('http://127.0.0.1:8012/popup.html')
-        await page.add_script_tag(path=EXT+'/lib/lt.js')
+        await page.add_script_tag(path=EXT+'/lib/lt.js'); await page.add_script_tag(path=EXT+'/lib/rules.js')
         await page.add_script_tag(content=SEND)
         await page.fill('#text', 'Eu fui na casa a nivel de conserteza')
         await page.click('#check'); await page.wait_for_selector('.item')

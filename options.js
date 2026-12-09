@@ -2,7 +2,7 @@
   const NT = globalThis.NT;
   const $ = (id) => document.getElementById(id);
   const TEXT = ['language', 'serverUrl', 'aiProvider', 'aiEndpoint', 'aiModel', 'aiKey'];
-  const BOOL = ['enabled', 'autoCheck'];
+  const BOOL = ['enabled', 'autoCheck', 'picky'];
 
   async function load() {
     const s = await NT.loadSettings();
@@ -34,7 +34,7 @@
     // chrome.permissions.request precisa ser chamado direto no clique
     chrome.permissions.request({ origins: [...origins] }).then(async (granted) => {
       if (!granted) { say('O navegador negou a permissão para esses endereços. Nada foi salvo.'); return; }
-      const syncKeys = ['language', 'serverUrl', 'enabled', 'autoCheck'];
+      const syncKeys = ['language', 'serverUrl', 'enabled', 'autoCheck', 'picky'];
       const sync = {}; const local = {};
       for (const k of Object.keys(s)) (syncKeys.includes(k) ? sync : local)[k] = s[k];
       local.dict = [...new Set($('dict').value.split('\n').map((w) => w.trim()).filter(Boolean))];

@@ -70,3 +70,10 @@ test('IA cortada por limite de tokens devolve erro e não texto', async () => {
   assert.match(r.error, /longo/i);
   assert.strictEqual(r.text, undefined);
 });
+
+test('check junta as regras locais: pergunta sem ? aparece mesmo se o LanguageTool não achar nada', async () => {
+  nextResponse = ok({ matches: [] });
+  const r = await send({ type: 'check', text: 'Posso ajudar em algo mais' });
+  assert.strictEqual(r.matches.length, 1);
+  assert.strictEqual(r.matches[0].ruleId, 'NT_PERGUNTA');
+});

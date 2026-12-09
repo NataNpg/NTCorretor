@@ -21,6 +21,12 @@ Para atualizar no futuro, substitua os arquivos da pasta e clique no botão de r
 - Clique no selo para ver as sugestões. Escolha uma correção, "Ignorar", "Dicionário" ou "Corrigir tudo". `Esc` fecha o painel.
 - O ícone da extensão abre uma caixa para colar um texto qualquer e corrigi-lo.
 
+## O que ele corrige
+
+- Pelo LanguageTool: ortografia, concordância, crase, pontuação e, no modo "Revisão rigorosa" (ligado por padrão), estilo e clareza.
+- Pelas regras próprias do NTCorretor: pergunta sem "?" (ex.: "Posso ajudar em algo mais"), espaço antes ou faltando depois da pontuação, espaços duplos e palavra repetida.
+- Para reescrever frases com mais fluidez, use "Melhorar com IA" (precisa da sua chave).
+
 ## Opções (clique com o botão direito no ícone → Opções)
 
 - Idioma (pt-BR, pt-PT ou automático) e servidor do LanguageTool.

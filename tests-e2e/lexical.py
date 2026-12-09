@@ -14,7 +14,7 @@ async def run(mode):
         errs=[]; page.on('console', lambda m: errs.append(m.text) if 'LEXICAL' in m.text else None)
         await page.add_init_script(STUB)
         await page.goto('http://127.0.0.1:8013/page.html')
-        for f in ['lib/settings.js','lib/lt.js','lib/text.js','lib/ai.js']:
+        for f in ['lib/settings.js','lib/lt.js','lib/text.js','lib/rules.js','lib/ai.js']:
             await page.add_script_tag(path=f'{EXT}/{f}')
         await page.add_script_tag(content=SEND)
         await page.add_script_tag(path=f'{EXT}/content.js')
