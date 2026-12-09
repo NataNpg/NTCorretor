@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>NTCorretor</title>
+<style>
+  body{width:380px;margin:0;font:13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#222}
+  header{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#22b14c;color:#fff}
+  header b{flex:1;font-size:15px}
+  header select{font:inherit;border-radius:6px;border:0;padding:2px 4px}
+  header label{display:flex;align-items:center;gap:4px;font-size:12px}
+  main{padding:12px}
+  textarea{width:100%;height:120px;box-sizing:border-box;padding:8px;border:1px solid #ccc;border-radius:8px;font:inherit;resize:vertical}
+  .row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  button{font:inherit;cursor:pointer;border:0;border-radius:6px;padding:6px 10px;background:#eef1f4;color:#222}
+  button.primary{background:#22b14c;color:#fff}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .item{padding:8px 0;border-top:1px solid #eee}
+  .ctx mark{background:#ffd6d6;color:#900;border-radius:3px;padding:0 2px}
+  .msg{color:#666;font-size:12px;margin:4px 0}
+  .aibox{margin-top:8px;padding:8px;background:#f6fbf7;border:1px solid #cfe9d6;border-radius:6px;white-space:pre-wrap}
+  a{color:#1a7f37;cursor:pointer}
+</style>
+</head>
+<body>
+<header>
+  <b>NTCorretor</b>
+  <select id="lang" title="Idioma"><option value="pt-BR">pt-BR</option><option value="pt-PT">pt-PT</option><option value="auto">auto</option></select>
+  <label><input type="checkbox" id="enabled"> ativo</label>
+</header>
+<main>
+  <textarea id="text" placeholder="Cole ou escreva um texto aqui…"></textarea>
+  <div class="row">
+    <button class="primary" id="check">Corrigir</button>
+    <button id="applyAll" disabled>Aplicar tudo</button>
+    <button id="ai">✨ Melhorar com IA</button>
+    <button id="copy">Copiar</button>
+  </div>
+  <div class="msg" id="status"></div>
+  <div id="list"></div>
+  <div id="aiOut"></div>
+  <div class="msg"><a id="opts">Opções</a></div>
+</main>
+<script src="lib/settings.js"></script>
+<script src="lib/text.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

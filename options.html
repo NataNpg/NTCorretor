@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>NTCorretor — Opções</title>
+<style>
+  body{max-width:640px;margin:32px auto;padding:0 16px;font:14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#222}
+  h1{color:#22b14c}h2{margin-top:28px;font-size:16px}
+  label{display:block;margin:12px 0 4px;font-weight:600}
+  input[type=text],input[type=password],select,textarea{width:100%;box-sizing:border-box;padding:8px;border:1px solid #ccc;border-radius:6px;font:inherit}
+  textarea{height:110px}
+  .check{display:flex;align-items:center;gap:8px;font-weight:400}
+  .hint{color:#666;font-size:12px;margin-top:4px}
+  .warn{background:#fff8e1;border:1px solid #f1d98a;border-radius:8px;padding:10px 12px;margin:12px 0}
+  button{font:inherit;cursor:pointer;border:0;border-radius:6px;padding:8px 16px;background:#22b14c;color:#fff;margin-top:20px}
+  #status{margin-top:12px;font-weight:600}
+</style>
+</head>
+<body>
+<h1>NTCorretor</h1>
+<div class="warn">
+  <b>Privacidade.</b> A correção gratuita envia o texto que você digita para o servidor do LanguageTool
+  (ou para o servidor que você configurar abaixo). A IA só recebe texto quando você clica em "Melhorar com IA".
+</div>
+
+<h2>Correção</h2>
+<label class="check"><input type="checkbox" id="enabled"> Extensão ativa</label>
+<label class="check"><input type="checkbox" id="autoCheck"> Verificar automaticamente enquanto digito</label>
+<label for="language">Idioma</label>
+<select id="language"><option value="pt-BR">Português do Brasil</option><option value="pt-PT">Português de Portugal</option><option value="auto">Detectar automaticamente</option></select>
+<label for="serverUrl">Servidor do LanguageTool</label>
+<input type="text" id="serverUrl">
+<div class="hint">Padrão: https://api.languagetool.org (limite de consultas por minuto). Para usar o seu próprio servidor, coloque o endereço aqui.</div>
+
+<h2>IA opcional</h2>
+<label for="aiProvider">Provedor</label>
+<select id="aiProvider"><option value="anthropic">Anthropic</option><option value="openai">Compatível com OpenAI</option></select>
+<label for="aiEndpoint">Endereço (só para "Compatível com OpenAI")</label>
+<input type="text" id="aiEndpoint" placeholder="https://api.openai.com/v1">
+<label for="aiModel">Modelo</label>
+<input type="text" id="aiModel" placeholder="nome do modelo">
+<label for="aiKey">Chave de API</label>
+<input type="password" id="aiKey" autocomplete="off">
+<div class="hint">A chave fica só neste navegador. Quem usar o seu perfil do navegador consegue ver a chave.</div>
+
+<h2>Dicionário pessoal</h2>
+<textarea id="dict" placeholder="Uma palavra por linha"></textarea>
+
+<button id="save">Salvar</button>
+<div id="status"></div>
+<script src="lib/settings.js"></script>
+<script src="lib/ai.js"></script>
+<script src="options.js"></script>
+</body>
+</html>
