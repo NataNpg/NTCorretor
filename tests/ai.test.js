@@ -1,0 +1,40 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const NT = require('../lib/ai.js');
+
+const A = { aiProvider: 'anthropic', aiKey: 'k', aiModel: 'claude-x', aiEndpoint: '' };
+const O = { aiProvider: 'openai', aiKey: 'k', aiModel: 'gpt-x', aiEndpoint: 'https://api.openai.com/v1/' };
+
+test('Anthropic usa os cabeçalhos exigidos', () => {
+  const { url, init } = NT.buildAiRequest(A, 'oi');
+  assert.strictEqual(url, 'https://api.anthropic.com/v1/messages');
+  assert.strictEqual(init.headers['x-api-key'], 'k');
+  assert.strictEqual(init.headers['anthropic-version'], '2023-06-01');
+  assert.strictEqual(init.headers['anthropic-dangerous-direct-browser-access'], 'true');
+});
+test('compatível com OpenAI termina em /chat/completions sem barra dupla', () => {
+  const { url, init } = NT.buildAiRequest(O, 'oi');
+  assert.strictEqual(url, 'https://api.openai.com/v1/chat/completions');
+  assert.strictEqual(init.headers.Authorization, 'Bearer k');
+});
+test('o prompt manda devolver só o texto revisado', () => {
+  const body = JSON.parse(NT.buildAiRequest(O, 'oi').init.body);
+  assert.match(JSON.stringify(body), /apenas o texto revisado/i);
+});
+test('parseAiResponse (anthropic) limpa cerca de código e aspas', () => {
+  const r = (t) => NT.parseAiResponse('anthropic', { content: [{ type: 'text', text: t }] });
+  assert.strictEqual(r('```\nOlá, mundo.\n```'), 'Olá, mundo.');
+  assert.strictEqual(r('"Olá, mundo."'), 'Olá, mundo.');
+  assert.strictEqual(r('  Olá  '), 'Olá');
+});
+test('parseAiResponse (openai) lê choices[0].message.content', () => {
+  assert.strictEqual(NT.parseAiResponse('openai', { choices: [{ message: { content: ' Oi ' } }] }), 'Oi');
+});
+test('parseAiResponse devolve vazio se faltar o campo', () => {
+  assert.strictEqual(NT.parseAiResponse('openai', {}), '');
+  assert.strictEqual(NT.parseAiResponse('anthropic', { content: [] }), '');
+});
+test('aiHosts devolve a origem do endereço compatível e nada para Anthropic', () => {
+  assert.deepStrictEqual(NT.aiHosts(O), ['https://api.openai.com/*']);
+  assert.deepStrictEqual(NT.aiHosts(A), ['https://api.anthropic.com/*']);
+});
