@@ -1,0 +1,27 @@
+name: Release
+
+# Cria o release (com o ntcorretor.zip anexado) sempre que a versão do manifest.json mudar.
+on:
+  push:
+    branches: [main]
+    paths: [manifest.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Montar o zip da extensão
+        run: zip -r ntcorretor.zip manifest.json background.js content.js popup.html popup.js options.html options.js lib icons README.md
+      - name: Criar o release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(jq -r .version manifest.json)
+          if gh release view "v$VER" >/dev/null 2>&1; then echo "Release v$VER já existe"; exit 0; fi
+          gh release create "v$VER" ntcorretor.zip --target "$GITHUB_SHA" --title "NTCorretor $VER" \
+            --notes "Corretor de português para Chrome, Brave e Edge. Baixe o ntcorretor.zip, extraia a pasta e carregue em chrome://extensions com Carregar sem compactação. Veja o README para o passo a passo."

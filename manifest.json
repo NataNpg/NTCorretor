@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "NTCorretor",
-  "version": "1.0.0",
+  "version": "1.3.0",
   "description": "Corretor de português gratuito, com IA opcional sob demanda.",
   "permissions": ["storage"],
   "host_permissions": ["https://api.languagetool.org/*"],
