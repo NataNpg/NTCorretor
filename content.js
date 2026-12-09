@@ -35,6 +35,15 @@
 
   // ---------- campo editável ----------
   function editableRoot(el) {
+    const r = editableRootRaw(el);
+    if (!r) return null;
+    const sensitive = NT.isSensitiveField({
+      autocomplete: r.getAttribute('autocomplete'), name: r.getAttribute('name'), id: r.id, ariaLabel: r.getAttribute('aria-label')
+    });
+    return sensitive ? null : r;
+  }
+
+  function editableRootRaw(el) {
     if (!el || el.nodeType !== 1 || el === document.body || el === document.documentElement) return null;
     if (el.closest && el.closest('.CodeMirror, .monaco-editor, .ace_editor')) return null;
     if (el.tagName === 'TEXTAREA') return el.disabled || el.readOnly ? null : el;
@@ -161,7 +170,7 @@
     if (props) {
       for (const [k, v] of Object.entries(props)) {
         if (k === 'class') el.className = v;
-        else if (k === 'onclick') el.addEventListener('click', v);
+        else if (k === 'onclick') el.addEventListener('click', (e) => { if (e.isTrusted) v(e); });
         else if (k === 'disabled') el.disabled = v;
         else if (k === 'title') el.title = v;
       }
@@ -281,7 +290,8 @@
   function openPanel() { panelOpen = true; renderPanel(); place(); }
   function closePanel() { panelOpen = false; aiState = null; place(); }
 
-  badge.addEventListener('click', () => {
+  badge.addEventListener('click', (e) => {
+    if (!e.isTrusted) return; // só cliques reais do usuário
     if (panelOpen) { closePanel(); return; }
     openPanel();
     if (!settings.autoCheck && activeEl) runCheck(true);

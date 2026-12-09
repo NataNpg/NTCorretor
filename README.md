@@ -32,7 +32,7 @@ Para atualizar no futuro, substitua os arquivos da pasta e clique no botão de r
 - O texto que você digita vai ao servidor do LanguageTool (`api.languagetool.org`) ou ao servidor que você configurar.
 - A IA só recebe texto quando você clica em "Melhorar com IA".
 - A chave de IA fica só neste navegador; quem usar o seu perfil do navegador consegue vê-la.
-- Campos de senha nunca são lidos.
+- Campos de senha e campos com nomes como senha, cpf, cartão, token ou código nunca são lidos.
 
 ## Limites conhecidos
 

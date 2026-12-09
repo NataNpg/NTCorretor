@@ -1,13 +1,14 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-let listener; let calls = 0; let nextResponse;
+let listener; let calls = 0; let nextResponse; let permOk = true; let localExtra = {};
 global.importScripts = (...f) => f.forEach((x) => require('../' + x));
 global.chrome = {
   storage: {
     sync: { get: async (d) => d },
-    local: { get: async (d) => d }
+    local: { get: async (d) => Object.assign({}, d, localExtra) }
   },
+  permissions: { contains: async () => permOk },
   runtime: { onMessage: { addListener: (fn) => { listener = fn; } } }
 };
 global.fetch = async () => { calls++; return nextResponse(); };
@@ -45,4 +46,27 @@ test('IA sem chave não chama a rede', async () => {
   const r = await send({ type: 'ai', text: 'oi' });
   assert.match(r.error, /chave/i);
   assert.strictEqual(calls, before);
+});
+
+test('sem permissão para o servidor, avisa em português e não chama a rede', async () => {
+  permOk = false;
+  const before = calls;
+  const r = await send({ type: 'check', text: 'sem permissao 1' });
+  permOk = true;
+  assert.match(r.error, /permiss/i);
+  assert.strictEqual(calls, before);
+});
+test('falha de rede vira mensagem em português', async () => {
+  nextResponse = () => { throw new TypeError('Failed to fetch'); };
+  const r = await send({ type: 'check', text: 'rede caiu 1' });
+  assert.match(r.error, /conectar/i);
+  assert.doesNotMatch(r.error, /Failed to fetch/);
+});
+test('IA cortada por limite de tokens devolve erro e não texto', async () => {
+  localExtra = { aiKey: 'k', aiModel: 'm', aiProvider: 'anthropic' };
+  nextResponse = ok({ stop_reason: 'max_tokens', content: [{ type: 'text', text: 'pedaço' }] });
+  const r = await send({ type: 'ai', text: 'texto longo' });
+  localExtra = {};
+  assert.match(r.error, /longo/i);
+  assert.strictEqual(r.text, undefined);
 });

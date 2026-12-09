@@ -41,3 +41,20 @@ test('filterMatches respeita dicionário e ignorados', () => {
   const r = NT.filterMatches([a, b, c], ['natanael'], new Set(['IGN|zzz']));
   assert.deepStrictEqual(r.map((x) => x.original), ['foo']);
 });
+
+test('applyAllText não aplica match cujo trecho mudou', () => {
+  assert.strictEqual(NT.applyAllText('xyz abc', [m(0, 'abc', ['Z'])]), 'xyz abc');
+});
+test('applyAllText descarta match sobreposto', () => {
+  const r = NT.applyAllText('abcdef', [m(0, 'abcd', ['X']), m(2, 'cdef', ['Y'])]);
+  assert.strictEqual(r, 'Xef');
+});
+test('isSensitiveField bloqueia senha, cartão, código e nomes suspeitos', () => {
+  assert.strictEqual(NT.isSensitiveField({ autocomplete: 'current-password' }), true);
+  assert.strictEqual(NT.isSensitiveField({ autocomplete: 'cc-number' }), true);
+  assert.strictEqual(NT.isSensitiveField({ autocomplete: 'one-time-code' }), true);
+  assert.strictEqual(NT.isSensitiveField({ name: 'user_password' }), true);
+  assert.strictEqual(NT.isSensitiveField({ id: 'cpf' }), true);
+  assert.strictEqual(NT.isSensitiveField({ ariaLabel: 'Senha' }), true);
+  assert.strictEqual(NT.isSensitiveField({ name: 'mensagem', id: 'msg', autocomplete: 'off' }), false);
+});

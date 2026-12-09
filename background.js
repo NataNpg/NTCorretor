@@ -6,6 +6,20 @@ const cache = new Map();
 let queue = Promise.resolve();
 let lastCall = 0;
 
+const hostOf = (url) => new URL(url).host;
+
+async function safeFetch(url, init) {
+  const origin = new URL(url).origin + '/*';
+  if (!(await chrome.permissions.contains({ origins: [origin] }))) {
+    throw new Error('Sem permissão para ' + hostOf(url) + '. Abra as Opções do NTCorretor e salve de novo.');
+  }
+  try {
+    return await fetch(url, Object.assign({ signal: AbortSignal.timeout(15000) }, init));
+  } catch (e) {
+    throw new Error('Não consegui conectar a ' + hostOf(url) + '. Confira a internet e o endereço nas Opções.');
+  }
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function enqueue(job) {
@@ -23,7 +37,7 @@ async function check(text) {
     if (wait > 0) await sleep(wait);
     lastCall = Date.now();
     const { url, init } = NT.buildLtRequest(s, text);
-    const res = await fetch(url, init);
+    const res = await safeFetch(url, init);
     if (!res.ok) throw new Error(NT.ltErrorMessage(res.status));
     const matches = NT.parseLtResponse(await res.json(), text.slice(0, 20000));
     cache.set(key, matches);
@@ -36,9 +50,11 @@ async function improveWithAi(text) {
   const s = await NT.loadSettings();
   if (!NT.hasAi(s)) return { error: 'Configure a chave de IA nas opções.' };
   const { url, init } = NT.buildAiRequest(s, text);
-  const res = await fetch(url, init);
+  const res = await safeFetch(url, init);
   if (!res.ok) return { error: 'A IA respondeu com erro ' + res.status + '. Confira chave, modelo e endereço nas opções.' };
-  const out = NT.parseAiResponse(s.aiProvider, await res.json());
+  const json = await res.json();
+  if (NT.aiTruncated(s.aiProvider, json)) return { error: 'O texto é longo demais para a IA devolver inteiro. Tente com um trecho menor.' };
+  const out = NT.parseAiResponse(s.aiProvider, json);
   if (!out) return { error: 'A IA não devolveu texto.' };
   return { text: out };
 }

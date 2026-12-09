@@ -38,3 +38,10 @@ test('aiHosts devolve a origem do endereço compatível e nada para Anthropic', 
   assert.deepStrictEqual(NT.aiHosts(O), ['https://api.openai.com/*']);
   assert.deepStrictEqual(NT.aiHosts(A), ['https://api.anthropic.com/*']);
 });
+
+test('aiTruncated detecta corte por limite de tokens nos dois provedores', () => {
+  assert.strictEqual(NT.aiTruncated('anthropic', { stop_reason: 'max_tokens', content: [] }), true);
+  assert.strictEqual(NT.aiTruncated('anthropic', { stop_reason: 'end_turn' }), false);
+  assert.strictEqual(NT.aiTruncated('openai', { choices: [{ finish_reason: 'length' }] }), true);
+  assert.strictEqual(NT.aiTruncated('openai', { choices: [{ finish_reason: 'stop' }] }), false);
+});
